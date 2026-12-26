@@ -1,0 +1,28 @@
+{
+  "name": "pi-studio-web-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "pi-studio's chat in a browser on this PC, served by a process of its own",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "clean": "node scripts/clean-dist.cjs",
+    "build": "node scripts/clean-dist.cjs && node node_modules/rolldown/bin/cli.mjs -c rolldown.config.ts && node scripts/check-launcher.cjs dist/web-host.cjs && node scripts/check-build-id.cjs dist/web-host-main.cjs && node node_modules/pi-studio/scripts/check-bundle-order.cjs dist/web-host-main.cjs",
+    "start": "node dist/web-host.cjs",
+    "lint": "node node_modules/oxlint/bin/oxlint . && node node_modules/oxfmt/bin/oxfmt --check .",
+    "typecheck": "node node_modules/@typescript/native-preview/bin/tsgo --noEmit --skipLibCheck",
+    "test": "node -e \"import(require('node:url').pathToFileURL(require('node:fs').realpathSync.native('node_modules/vitest/vitest.mjs')).href)\" vitest run",
+    "smoke": "node scripts/smoke.cjs"
+  },
+  "dependencies": {
+    "pi-studio": "file:../pi-studio"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@typescript/native-preview": "^7.0.0-dev.20260320.1",
+    "oxfmt": "^0.41.0",
+    "oxlint": "^1.56.0",
+    "rolldown": "1.2.14",
+    "vitest": "^4.1.7"
+  }
+}

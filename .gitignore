@@ -1,0 +1,18 @@
+node_modules/
+dist/
+
+# Local agent / IDE config
+.claude/
+.cursor*
+.specstory/
+.vscode/
+AGENTS.md
+CLAUDE.md
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Temp / scratch (tests write nothing outside it)
+**/tmp/**
+*.log
