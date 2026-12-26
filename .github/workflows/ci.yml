@@ -1,0 +1,108 @@
+name: ci
+
+# This repository is built next to pi-studio, which is built next to pi-web-ui. The commits of the
+# two siblings are pinned in .github/pins.json (pi-studio) and in pi-studio's own
+# .github/pins.json (pi-web-ui). Without a pin file this job reports that and checks nothing.
+#
+# While the repositories are private, the default token cannot read a sibling. Set the secret
+# SIBLING_CHECKOUT_TOKEN (a fine-grained token with read access to the Contents of
+# gigamori/pi-studio and gigamori/pi-web-ui only). Public siblings need no secret.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pi-studio-web-host
+
+      - name: Read the pin of pi-studio
+        id: pins
+        working-directory: pi-studio-web-host
+        run: |
+          if [ ! -f .github/pins.json ]; then
+            echo "No .github/pins.json: pi-studio is not pinned yet, so nothing is checked."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "studio=$(node -p "require('./.github/pins.json')['pi-studio']")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.pins.outputs.skip != 'true'
+        with:
+          repository: gigamori/pi-studio
+          ref: ${{ steps.pins.outputs.studio }}
+          path: pi-studio
+          token: ${{ secrets.SIBLING_CHECKOUT_TOKEN || github.token }}
+
+      - name: Read the pin of pi-web-ui
+        id: webui
+        if: steps.pins.outputs.skip != 'true'
+        run: echo "sha=$(node -p "require('./pi-studio/.github/pins.json')['pi-web-ui']")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.pins.outputs.skip != 'true'
+        with:
+          repository: gigamori/pi-web-ui
+          ref: ${{ steps.webui.outputs.sha }}
+          path: pi-web-ui
+          token: ${{ secrets.SIBLING_CHECKOUT_TOKEN || github.token }}
+
+      - uses: pnpm/action-setup@v4
+        if: steps.pins.outputs.skip != 'true'
+        with:
+          package_json_file: pi-studio/package.json
+
+      - uses: actions/setup-node@v4
+        if: steps.pins.outputs.skip != 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pi-studio/pnpm-lock.yaml
+
+      - name: Build pi-web-ui
+        if: steps.pins.outputs.skip != 'true'
+        working-directory: pi-web-ui
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
+      - name: Build pi-studio
+        if: steps.pins.outputs.skip != 'true'
+        working-directory: pi-studio
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install this repository
+        if: steps.pins.outputs.skip != 'true'
+        working-directory: pi-studio-web-host
+        run: npm ci --ignore-scripts
+
+      # The smoke test has the agent run `uv run --no-project` on a Python script.
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.pins.outputs.skip != 'true'
+
+      - name: Build, check, test and smoke-test
+        if: steps.pins.outputs.skip != 'true'
+        working-directory: pi-studio-web-host
+        run: |
+          npm run build
+          npx oxlint .
+          npm run typecheck
+          npm test
+          npm run smoke

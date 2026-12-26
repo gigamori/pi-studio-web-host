@@ -1,0 +1,2 @@
+# The root .gitattributes checks text out with CRLF; these scripts run under bash, so keep them LF.
+* text eol=lf
