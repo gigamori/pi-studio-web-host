@@ -4,7 +4,8 @@
 // the extension (the parent) names the SDK's directory over IPC: in `init` when the SDK is ready,
 // or in a later `claudeAgentSdk` message. The provider (pi-claude-agent-sdk) then loads the SDK
 // from that directory and from nowhere else. Before the directory is known, a request that needs
-// the SDK is refused with a message that says it is being fetched.
+// the SDK is refused with a message that says it is not here yet. The extension does not tell the
+// process why (being fetched, fetching turned off, or failed), so the message does not say which.
 //
 // The separate web host (main.ts) registers no source: the provider imports the SDK from the copy
 // in this package's dist/node_modules, as it did before.
@@ -17,9 +18,12 @@ import {
 } from "pi-studio/src/claude-agent-sdk/source.ts";
 import type { InitClaudeAgentSdk } from "pi-studio/src/web-host-ipc.ts";
 
-/** What a member is told while the SDK has not reached the process. It names no path. */
-export const SDK_FETCHING_MESSAGE =
-  "The Claude Agent SDK is being fetched by Pi Studio in VS Code, so it is not available here yet. Send the message again when it has finished.";
+/**
+ * What a member is told while the SDK has not reached the process. It names no path and no setting,
+ * and does not claim a download is running: the process cannot tell that from a stopped one.
+ */
+export const SDK_NOT_AVAILABLE_MESSAGE =
+  'The Claude Agent SDK is not available here yet. Pi Studio in VS Code may still be fetching it, or fetching it may be turned off or have failed. The administrator can see which in VS Code, in the output "Pi: Claude Agent SDK". Once it is available, send the message again.';
 
 /** What a member is told when the directory the extension named is not the SDK. It names no path. */
 export const SDK_UNUSABLE_MESSAGE =
@@ -65,7 +69,7 @@ export function registerMemberClaudeAgentSdk(
       if (!reportedWaiting)
         log("a request needs the Claude Agent SDK; the extension has not named its place yet");
       reportedWaiting = true;
-      return Promise.reject(new SdkUnavailableError(SDK_FETCHING_MESSAGE));
+      return Promise.reject(new SdkUnavailableError(SDK_NOT_AVAILABLE_MESSAGE));
     }
     if (loading?.dir === wanted) return loading.promise;
     const promise = loadFrom(wanted);

@@ -9,7 +9,7 @@ import {
 } from "pi-studio/src/claude-agent-sdk/source.ts";
 import {
   registerMemberClaudeAgentSdk,
-  SDK_FETCHING_MESSAGE,
+  SDK_NOT_AVAILABLE_MESSAGE,
   SDK_UNUSABLE_MESSAGE,
 } from "./member-claude-agent-sdk.ts";
 
@@ -65,7 +65,7 @@ describe("the Claude Agent SDK in Restricted access", () => {
     expect(await claudeAgentSdkSource()!.load()).toBe(loaded);
   });
 
-  it("refuses with the fetching message while no directory is known, and names no path", async () => {
+  it("refuses with the not-available message while no directory is known, and names no path", async () => {
     const handle = registerMemberClaudeAgentSdk({ version: VERSION }, log);
     for (const options of [undefined, { wait: true }]) {
       const refusal = await claudeAgentSdkSource()!
@@ -75,8 +75,13 @@ describe("the Claude Agent SDK in Restricted access", () => {
           (error: unknown) => error as Error & { code?: string },
         );
       expect(refusal?.code).toBe(SDK_UNAVAILABLE_CODE);
-      expect(refusal?.message).toBe(SDK_FETCHING_MESSAGE);
+      expect(refusal?.message).toBe(SDK_NOT_AVAILABLE_MESSAGE);
     }
+    // The process cannot tell a running download from a stopped or failed one, so the message
+    // must not claim one is running, and it names no path.
+    expect(SDK_NOT_AVAILABLE_MESSAGE).not.toMatch(/is being fetched/);
+    expect(SDK_NOT_AVAILABLE_MESSAGE).toMatch(/turned off/);
+    expect(SDK_NOT_AVAILABLE_MESSAGE).not.toMatch(/[\\/]/);
     expect(handle.dir()).toBeUndefined();
     expect(lines.filter((line) => /has not named its place yet/.test(line))).toHaveLength(1);
   });
